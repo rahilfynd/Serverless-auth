@@ -1,23 +1,34 @@
-app: boltic-master-live
-region: asia-south1
-language: nodejs/20
+app: "mern-on-boltic"
+region: "asia-south1"
 
 build:
-  buildpack_builder: paketobuildpacks/builder-jammy-base
-  buildpacks:
-    - paketo-buildpacks/nodejs
-  ignorefile: .gitignore
-  commands:
-    - npm ci --prefix client
-    - npm run build --prefix client
-    - npm ci --prefix server
+  builtin: buildpacks
+  env:
+    BP_NODE_PROJECT_PATH: "server"
+    BP_LOG_LEVEL: "info"
 
-# Let Paketo Node buildpack know where package.json is
-env:
-  PORT: "8080"
-  REACT_BUILD_DIR: "../client/dist"
-  BP_NODE_PROJECT_PATH: "server"
+# Build commands — builds React then installs server deps
+prebuild:
+  - npm ci --prefix client
+  - npm run build --prefix client
+  - npm ci --prefix server
 
-# Optionally be explicit about start (Paketo will run server's start by default)
 run:
-  cmd: npm start --prefix server
+  command: npm start --prefix server
+  env:
+    NODE_ENV: production
+    PORT: "8080"
+
+# Environment variables you can override in Boltic Console
+env:
+  REACT_BUILD_DIR: "../client/dist"
+  MONGODB_URI: "${MONGODB_URI}"
+  JWT_SECRET: "${JWT_SECRET}"
+
+routes:
+  - path: /healthz
+    method: GET
+    backend: server
+  - path: /*
+    method: ANY
+    backend: server
