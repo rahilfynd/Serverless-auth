@@ -1,0 +1,449 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import useAuthStore from '../stores/authStore';
+import apiService from '../services/apiService';
+import Loader from '../components/Loader';
+import EmptyState from '../components/EmptyState';
+import Modal from '../components/Modal';
+import IntegrationDetailsModal from '../components/IntegrationDetailsModal';
+import ExtensionModal from '../components/ExtensionModal';
+
+const PartnerDashboard = () => {
+  const { logout, email } = useAuthStore();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('select');
+  const [loading, setLoading] = useState(false);
+  
+  // Data states
+  const [availableIntegrations, setAvailableIntegrations] = useState([]);
+  const [approvals, setApprovals] = useState([]);
+  const [assignedIntegrations, setAssignedIntegrations] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  
+  // UI states
+  const [selectedPriority, setSelectedPriority] = useState('none');
+  const [selectedIntegration, setSelectedIntegration] = useState(null);
+  const [showIntegrationModal, setShowIntegrationModal] = useState(false);
+  const [showExtensionModal, setShowExtensionModal] = useState(false);
+  const [extensionIntegration, setExtensionIntegration] = useState(null);
+
+  // Check if user can select new integration
+  const canSelectIntegration = assignedIntegrations.every(
+    integration => integration.status === 'submission_approved' || integration.status === 'submission_disapproved'
+  );
+
+  useEffect(() => {
+    loadData();
+  }, [selectedPriority]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      await Promise.all([
+        loadAvailableIntegrations(),
+        loadApprovals(),
+        loadAssignedIntegrations(),
+      ]);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      toast.error('Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadAvailableIntegrations = async () => {
+    try {
+      const data = await apiService.getIntegrationsByPriority(selectedPriority);
+      setAvailableIntegrations(data.integrations || []);
+    } catch (error) {
+      console.error('Error loading available integrations:', error);
+    }
+  };
+
+  const loadApprovals = async () => {
+    try {
+      const data = await apiService.getApprovals();
+      setApprovals(data.approvals || []);
+      console.log('Approvals data:', data.approvals);
+    } catch (error) {
+      console.error('Error loading approvals:', error);
+    }
+  };
+
+  const loadAssignedIntegrations = async () => {
+    try {
+      const data = await apiService.getAssignedIntegrations();
+      const integrations = data.integrations || [];
+      setAssignedIntegrations(integrations);
+      
+      // Separate submissions
+      const submissionIntegrations = integrations.filter(
+        integration => integration.status === 'submission_approved' || integration.status === 'submission_disapproved'
+      );
+      setSubmissions(submissionIntegrations);
+    } catch (error) {
+      console.error('Error loading assigned integrations:', error);
+    }
+  };
+
+  const handleSelectIntegration = async (integrationId) => {
+    if (!canSelectIntegration) {
+      toast.error('You cannot select a new integration until all current ones are approved or disapproved');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await apiService.selectIntegration(integrationId);
+      if (result.success) {
+        toast.success('Integration selected successfully');
+        loadData();
+      } else {
+        toast.error(result.message || 'Failed to select integration');
+      }
+    } catch (error) {
+      console.error('Error selecting integration:', error);
+      toast.error('Failed to select integration');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmitIntegration = async (integrationId) => {
+    setLoading(true);
+    try {
+      const result = await apiService.submitIntegration(integrationId);
+      if (result.success) {
+        toast.success('Integration submitted successfully');
+        loadData();
+      } else {
+        toast.error(result.message || 'Failed to submit integration');
+      }
+    } catch (error) {
+      console.error('Error submitting integration:', error);
+      toast.error('Failed to submit integration');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExtensionRequest = async (reason) => {
+    if (!extensionIntegration) return;
+
+    setLoading(true);
+    try {
+      const result = await apiService.extendIntegration(extensionIntegration.id, reason);
+      if (result.success) {
+        toast.success('Extension request submitted successfully');
+        loadData();
+      } else {
+        toast.error(result.message || 'Failed to submit extension request');
+      }
+    } catch (error) {
+      console.error('Error submitting extension request:', error);
+      toast.error('Failed to submit extension request');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'development': return 'bg-yellow-100 text-yellow-800';
+      case 'submitted': return 'bg-blue-100 text-blue-800';
+      case 'submission_approved': return 'bg-green-100 text-green-800';
+      case 'submission_disapproved': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getApprovalStatusColor = (status) => {
+    switch (status) {
+      case 'true': return 'bg-green-100 text-green-800';
+      case 'false': return 'bg-red-100 text-red-800';
+      case 'no_status': return 'bg-yellow-100 text-yellow-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getApprovalStatusText = (status) => {
+    switch (status) {
+      case 'true': return 'Approved';
+      case 'false': return 'Disapproved';
+      case 'no_status': return 'Pending';
+      default: return status;
+    }
+  };
+
+  const renderAvailableIntegrations = () => {
+    if (loading) return <Loader text="Loading available integrations..." />;
+    
+    if (availableIntegrations.length === 0) {
+      return <EmptyState title="No integrations available" description="No integrations match the selected priority filter." />;
+    }
+
+    return (
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <h3 className="text-lg font-medium text-gray-900">Available Integrations</h3>
+          <select
+            value={selectedPriority}
+            onChange={(e) => setSelectedPriority(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="none">All Priorities</option>
+            <option value="high">High Priority</option>
+            <option value="medium">Medium Priority</option>
+            <option value="low">Low Priority</option>
+          </select>
+        </div>
+        
+        <div className="grid gap-4">
+          {availableIntegrations.map((integration) => (
+            <div key={integration.id} className="card-boltic p-4">
+              <div className="flex justify-between items-start">
+                <div className="flex-1">
+                  <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
+                </div>
+                <div className="flex space-x-2 ml-4">
+                  <button
+                    onClick={() => {
+                      setSelectedIntegration(integration);
+                      setShowIntegrationModal(true);
+                    }}
+                    className="btn-boltic-secondary text-sm px-3 py-1"
+                  >
+                    View
+                  </button>
+                  <button
+                    onClick={() => handleSelectIntegration(integration.id)}
+                    disabled={!canSelectIntegration}
+                    className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Select
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderApprovals = () => {
+    if (loading) return <Loader text="Loading approvals..." />;
+    
+    if (approvals.length === 0) {
+      return <EmptyState title="No approvals" description="You haven't raised any approval requests yet." />;
+    }
+
+    return (
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900">Your Approval Requests</h3>
+        <div className="grid gap-4">
+          {approvals.map((approval) => (
+            <div key={approval.id} className="card-boltic p-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h4 className="font-medium text-gray-900">{approval.name}</h4>
+                  <p className="text-sm text-gray-600">Type: {approval.type}</p>
+                </div>
+                <span className={`px-2 py-1 text-xs font-medium rounded-full ${getApprovalStatusColor(approval.status)}`}>
+                  {getApprovalStatusText(approval.status)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderAssignedIntegrations = () => {
+    const activeIntegrations = assignedIntegrations.filter(
+      integration => integration.status !== 'submission_approved' && integration.status !== 'submission_disapproved'
+    );
+
+    if (loading) return <Loader text="Loading assigned integrations..." />;
+    
+    if (activeIntegrations.length === 0) {
+      return <EmptyState title="No active integrations" description="You don't have any active integrations assigned." />;
+    }
+
+    return (
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900">Active Integrations</h3>
+        <div className="grid gap-4">
+          {activeIntegrations.map((integration) => (
+            <div key={integration.id} className="card-boltic p-4">
+              <div className="flex justify-between items-start">
+                <div className="flex-1">
+                  <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
+                  <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
+                    {integration.status}
+                  </span>
+                </div>
+                <div className="flex space-x-2 ml-4">
+                  <button
+                    onClick={() => {
+                      setSelectedIntegration(integration);
+                      setShowIntegrationModal(true);
+                    }}
+                    className="btn-boltic-secondary text-sm px-3 py-1"
+                  >
+                    View
+                  </button>
+                  <button
+                    onClick={() => handleSubmitIntegration(integration.id)}
+                    disabled={!(integration.status === 'development' || integration.status === 'extension')}
+                    className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Submit
+                  </button>
+                  {integration.status !== 'extension' && (
+                    <button
+                      onClick={() => {
+                        setExtensionIntegration(integration);
+                        setShowExtensionModal(true);
+                      }}
+                      disabled={integration.status === 'submitted'}
+                      className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Extend
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderSubmissions = () => {
+    if (loading) return <Loader text="Loading submissions..." />;
+    
+    if (submissions.length === 0) {
+      return <EmptyState title="No submissions" description="You haven't submitted any integrations yet." />;
+    }
+
+    return (
+      <div className="space-y-4">
+        <h3 className="text-lg font-medium text-gray-900">Submission History</h3>
+        <div className="grid gap-4">
+          {submissions.map((integration) => (
+            <div key={integration.id} className="card-boltic p-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h4 className="font-medium text-gray-900">{integration.name}</h4>
+                  <p className="text-sm text-gray-600">{integration.description}</p>
+                </div>
+                <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
+                  {integration.status === 'submission_approved' ? 'Approved' : 'Disapproved'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="header-boltic">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center py-6">
+            <div className="flex items-center space-x-4">
+              <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
+                <span className="text-xl font-bold text-white">B</span>
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900">Partner Dashboard</h1>
+                <p className="text-gray-600">Welcome, {email}</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                logout();
+                navigate('/login');
+              }}
+              className="btn-boltic-danger"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Navigation Tabs */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="border-b border-gray-200">
+          <nav className="-mb-px flex space-x-8">
+            {[
+              { id: 'select', name: 'Select Integration' },
+              { id: 'approvals', name: 'Approvals' },
+              { id: 'assigned', name: 'Assigned Integrations' },
+              { id: 'submissions', name: 'Submissions' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                  activeTab === tab.id
+                    ? 'border-orange-500 text-orange-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                {tab.name}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* Tab Content */}
+        <div className="mt-6">
+          {activeTab === 'select' && renderAvailableIntegrations()}
+          {activeTab === 'approvals' && renderApprovals()}
+          {activeTab === 'assigned' && renderAssignedIntegrations()}
+          {activeTab === 'submissions' && renderSubmissions()}
+        </div>
+      </div>
+
+      {/* Modals */}
+      <Modal
+        isOpen={showIntegrationModal}
+        onClose={() => setShowIntegrationModal(false)}
+        title="Integration Details"
+        size="large"
+      >
+        <IntegrationDetailsModal
+          integration={selectedIntegration}
+          onClose={() => setShowIntegrationModal(false)}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={showExtensionModal}
+        onClose={() => setShowExtensionModal(false)}
+        title="Request Extension"
+        size="medium"
+      >
+        <ExtensionModal
+          integrationName={extensionIntegration?.name}
+          onSubmit={handleExtensionRequest}
+          onClose={() => setShowExtensionModal(false)}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+export default PartnerDashboard;
