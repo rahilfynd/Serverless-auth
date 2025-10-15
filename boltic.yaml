@@ -1,28 +1,10 @@
-name: bolticmasterlist
-type: web
+app: bolticmasterlist
+primary_region: asia-south1
 
+# Use the repo's Dockerfile to build the deployable image
 build:
-  builder: paketo-buildpacks/nodejs
-  env:
-    # Tell buildpack where the Node project (server) lives
-    - BP_NODE_PROJECT_PATH=server
-    # Enable more verbose logs for debugging (optional)
-    - BP_LOG_LEVEL=DEBUG
-    # Used by server.js to locate built React client
-    - REACT_BUILD_DIR=../client/dist
-  commands:
-    # 1️⃣ Install client deps
-    - npm ci --prefix client
-    # 2️⃣ Build frontend
-    - npm run build --prefix client
-    # 3️⃣ Install server deps
-    - npm ci --prefix server
+  dockerfile: Dockerfile
 
-run:
-  # Start server via its package.json start script
-  cmd: npm start --prefix server
-  env:
-    - NODE_ENV=production
-
-# Deploy region
-region: asia-south1
+# Runtime env (non-secrets only)
+env:
+  NODE_ENV: "production"
