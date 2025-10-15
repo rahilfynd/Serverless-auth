@@ -1,34 +1,28 @@
-app: "mern-on-boltic"
-region: "asia-south1"
+name: bolticmasterlist
+type: web
 
 build:
-  builtin: buildpacks
+  builder: paketo-buildpacks/nodejs
   env:
-    BP_NODE_PROJECT_PATH: "server"
-    BP_LOG_LEVEL: "info"
-
-# Build commands — builds React then installs server deps
-prebuild:
-  - npm ci --prefix client
-  - npm run build --prefix client
-  - npm ci --prefix server
+    # Tell buildpack where the Node project (server) lives
+    - BP_NODE_PROJECT_PATH=server
+    # Enable more verbose logs for debugging (optional)
+    - BP_LOG_LEVEL=DEBUG
+    # Used by server.js to locate built React client
+    - REACT_BUILD_DIR=../client/dist
+  commands:
+    # 1️⃣ Install client deps
+    - npm ci --prefix client
+    # 2️⃣ Build frontend
+    - npm run build --prefix client
+    # 3️⃣ Install server deps
+    - npm ci --prefix server
 
 run:
-  command: npm start --prefix server
+  # Start server via its package.json start script
+  cmd: npm start --prefix server
   env:
-    NODE_ENV: production
-    PORT: "8080"
+    - NODE_ENV=production
 
-# Environment variables you can override in Boltic Console
-env:
-  REACT_BUILD_DIR: "../client/dist"
-  MONGODB_URI: "${MONGODB_URI}"
-  JWT_SECRET: "${JWT_SECRET}"
-
-routes:
-  - path: /healthz
-    method: GET
-    backend: server
-  - path: /*
-    method: ANY
-    backend: server
+# Deploy region
+region: asia-south1
