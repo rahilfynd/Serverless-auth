@@ -12,12 +12,12 @@ build:
     - npm run build --prefix client
     - npm ci --prefix server
 
-run:
-  cmd: npm start --prefix server
-
+# Let Paketo Node buildpack know where package.json is
 env:
   PORT: "8080"
-  # Direct Express to the Vite build output
   REACT_BUILD_DIR: "../client/dist"
-  # (Paketo) ensure it runs from the server project (optional)
   BP_NODE_PROJECT_PATH: "server"
+
+# Optionally be explicit about start (Paketo will run server's start by default)
+run:
+  cmd: npm start --prefix server
