@@ -1,33 +1,61 @@
-// server/server.js
-const express = require('express');
-const path = require('path');
+// server/server.js (ESM)
+import express from 'express';
+import fs from 'fs';
+import path, { dirname, resolve, join, extname } from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: './.env' });
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Adjust this to your actual build folder
-const frontendDir = path.join(__dirname, '../client/dist'); // or '../client/build'
+// Determine frontend build directory (default to Vite dist)
+const buildDirSetting = process.env.REACT_BUILD_DIR || '../client/dist';
+const frontendDir = resolve(__dirname, buildDirSetting);
 
-// Serve static assets
-app.use(express.static(frontendDir, {
-  index: 'index.html',
-  // optional: helps when people request `/about/` and there's an `about.html`
-  extensions: ['html']
-}));
+if (!fs.existsSync(frontendDir)) {
+  console.error(
+    `Static directory not found: ${frontendDir}.\n` +
+      `Build the client (npm run build in client) or set REACT_BUILD_DIR correctly in server/.env.\n` +
+      `Example:\nREACT_BUILD_DIR=../client/dist\nPORT=3000`
+  );
+  process.exit(1);
+}
 
-// Your API routes go ABOVE the SPA fallback, e.g.:
-// app.use('/api', apiRouter);
+console.log(`Serving static files from: ${frontendDir}`);
 
-// SPA fallback for client-side routing (Express 5 compatible)
-// Use a catch-all middleware instead of app.get('*', ...)
-app.use((req, res, next) => {
-  if (req.method !== 'GET') return next();          // don’t hijack non-GET requests
-  // If the request looks like a file (has a dot), let 404 happen
-  if (path.extname(req.path)) return next();
-  res.sendFile(path.join(frontendDir, 'index.html'));
+// Health check
+app.get('/healthz', (_req, res) => {
+  res.status(200).send('ok');
 });
 
-// Optional 404 for anything else (APIs, missing assets, etc.)
+// Serve static assets
+app.use(
+  express.static(frontendDir, {
+    index: 'index.html',
+    extensions: ['html'],
+    maxAge: '1y',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  })
+);
+
+// SPA fallback (Express 5 compatible catch-all)
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  if (extname(req.path)) return next();
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(join(frontendDir, 'index.html'));
+});
+
+// Final 404 for non-matched routes (e.g., APIs)
 app.use((req, res) => {
   res.status(404).send('Not found');
 });
