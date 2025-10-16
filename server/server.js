@@ -1,6 +1,5 @@
 // server/server.js (ESM)
 import express from 'express';
-import fs from 'fs';
 import path, { dirname, resolve, join, extname } from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -11,43 +10,28 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+// Boltic typically provides PORT; default to 8080 to match container EXPOSE
+const PORT = Number(process.env.PORT || 8080);
 
 // Determine frontend build directory (default to Vite dist)
-const buildDirSetting = process.env.REACT_BUILD_DIR || '../client/dist';
-const frontendDir = resolve(__dirname, buildDirSetting);
+const frontendDir = process.env.REACT_BUILD_DIR
+  ? resolve(__dirname, process.env.REACT_BUILD_DIR)
+  : resolve(__dirname, '../client/dist');
 
-if (!fs.existsSync(frontendDir)) {
-  console.error(
-    `Static directory not found: ${frontendDir}.\n` +
-      `Build the client (npm run build in client) or set REACT_BUILD_DIR correctly in server/.env.\n` +
-      `Example:\nREACT_BUILD_DIR=../client/dist\nPORT=3000`
-  );
-  process.exit(1);
-}
+// Serve static assets from the built client
+app.use(express.static(frontendDir));
 
-console.log(`Serving static files from: ${frontendDir}`);
-
-// Health check
-app.get('/healthz', (_req, res) => {
-  res.status(200).send('ok');
+// Simple healthcheck
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
 });
 
-// Serve static assets
-app.use(
-  express.static(frontendDir, {
-    index: 'index.html',
-    extensions: ['html'],
-    maxAge: '1y',
-    setHeaders(res, filePath) {
-      if (filePath.endsWith('index.html')) {
-        res.setHeader('Cache-Control', 'no-cache');
-      }
-    },
-  })
-);
+// Example API route (adjust/extend as needed)
+app.get('/api/hello', (_req, res) => {
+  res.json({ message: 'Hello from Boltic server!' });
+});
 
-// SPA fallback (Express 5 compatible catch-all)
+// SPA fallback: send index.html for all non-file GET requests
 app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
   if (extname(req.path)) return next();
@@ -55,11 +39,11 @@ app.use((req, res, next) => {
   res.sendFile(join(frontendDir, 'index.html'));
 });
 
-// Final 404 for non-matched routes (e.g., APIs)
-app.use((req, res) => {
+// Final 404 for non-matched routes (e.g., APIs with wrong method/path)
+app.use((_req, res) => {
   res.status(404).send('Not found');
 });
 
 app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`Server running at http://0.0.0.0:${PORT}`);
 });
