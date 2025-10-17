@@ -149,6 +149,42 @@ const PartnerDashboard = () => {
     }
   };
 
+  const handleReleaseIntegration = async (integrationId) => {
+    setLoading(true);
+    try {
+      const result = await apiService.releaseIntegration(integrationId);
+      if (result.success) {
+        toast.success('Integration released successfully');
+        loadData();
+      } else {
+        toast.error(result.message || 'Failed to release integration');
+      }
+    } catch (error) {
+      console.error('Error releasing integration:', error);
+      toast.error('Failed to release integration');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResubmitIntegration = async (integrationId) => {
+    setLoading(true);
+    try {
+      const result = await apiService.resubmitIntegration(integrationId);
+      if (result.success) {
+        toast.success('Integration resubmitted successfully');
+        loadData();
+      } else {
+        toast.error(result.message || 'Failed to resubmit integration');
+      }
+    } catch (error) {
+      console.error('Error resubmitting integration:', error);
+      toast.error('Failed to resubmit integration');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'development': return 'bg-yellow-100 text-yellow-800';
@@ -305,6 +341,14 @@ const PartnerDashboard = () => {
                   >
                     Submit
                   </button>
+                  {(integration.status === 'development' || integration.status === 'submission_disapproved') && (
+                    <button
+                      onClick={() => handleReleaseIntegration(integration.id)}
+                      className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
+                    >
+                      Release
+                    </button>
+                  )}
                   {integration.status !== 'extension' && (
                     <button
                       onClick={() => {
@@ -344,9 +388,27 @@ const PartnerDashboard = () => {
                   <h4 className="font-medium text-gray-900">{integration.name}</h4>
                   <p className="text-sm text-gray-600">{integration.description}</p>
                 </div>
-                <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
-                  {integration.status === 'submission_approved' ? 'Approved' : 'Disapproved'}
-                </span>
+                <div className="flex items-center space-x-2">
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
+                    {integration.status === 'submission_approved' ? 'Approved' : 'Disapproved'}
+                  </span>
+                  {integration.status === 'submission_disapproved' && (
+                    <>
+                      <button
+                        onClick={() => handleReleaseIntegration(integration.id)}
+                        className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
+                      >
+                        Release
+                      </button>
+                      <button
+                        onClick={() => handleResubmitIntegration(integration.id)}
+                        className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                      >
+                        Resubmit
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           ))}

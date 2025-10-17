@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useAuthStore from '../stores/authStore';
 import Loader from '../components/Loader';
@@ -9,7 +9,7 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { login, isAuthenticated, role } = useAuthStore();
+  const { login, isAuthenticated, role, pendingOtp } = useAuthStore();
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -21,6 +21,12 @@ const Login = () => {
     }
   }, [isAuthenticated, role, navigate]);
 
+  useEffect(() => {
+    if (pendingOtp) {
+      navigate('/otp', { replace: true });
+    }
+  }, [pendingOtp, navigate]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
@@ -31,13 +37,12 @@ const Login = () => {
     setLoading(true);
     try {
       const result = await login(email, password);
-      if (result.success) {
+      if (result.success && result.pendingOtp) {
+        toast.info(result.message || 'Please verify your OTP');
+        navigate('/otp');
+      } else if (result.success) {
         toast.success('Login successful!');
-        if (result.data.role === 'admin') {
-          navigate('/admin');
-        } else {
-          navigate('/partner');
-        }
+        navigate(role === 'admin' ? '/admin' : '/partner');
       } else {
         toast.error(result.message || 'Login failed');
       }
@@ -117,6 +122,10 @@ const Login = () => {
               )}
             </button>
           </div>
+        <div className="text-center text-sm text-gray-600">
+          Don't have an account?{' '}
+          <Link to="/register" className="text-orange-600 hover:text-orange-700">Create one</Link>
+        </div>
         </form>
       </div>
     </div>

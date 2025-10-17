@@ -5,12 +5,14 @@ import 'react-toastify/dist/ReactToastify.css';
 
 import useAuthStore from './stores/authStore';
 import Login from './pages/Login';
+import Register from './pages/Register';
+import Otp from './pages/Otp';
 import PartnerDashboard from './pages/PartnerDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
-  const { initializeAuth, isAuthenticated, role, loading } = useAuthStore();
+  const { initializeAuth, isAuthenticated, role, loading, pendingOtp } = useAuthStore();
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
@@ -42,10 +44,32 @@ function App() {
             element={
               isAuthenticated ? (
                 role === 'admin' ? <Navigate to="/admin" replace /> : <Navigate to="/partner" replace />
+              ) : pendingOtp ? (
+                <Navigate to="/otp" replace />
               ) : (
                 <Login />
               )
             } 
+          />
+          <Route 
+            path="/register" 
+            element={
+              isAuthenticated ? (
+                role === 'admin' ? <Navigate to="/admin" replace /> : <Navigate to="/partner" replace />
+              ) : (
+                <Register />
+              )
+            }
+          />
+          <Route 
+            path="/otp" 
+            element={
+              isAuthenticated ? (
+                role === 'admin' ? <Navigate to="/admin" replace /> : <Navigate to="/partner" replace />
+              ) : (
+                <Otp />
+              )
+            }
           />
           <Route 
             path="/partner" 
@@ -68,6 +92,8 @@ function App() {
             element={
               isAuthenticated ? (
                 role === 'admin' ? <Navigate to="/admin" replace /> : <Navigate to="/partner" replace />
+              ) : pendingOtp ? (
+                <Navigate to="/otp" replace />
               ) : (
                 <Navigate to="/login" replace />
               )

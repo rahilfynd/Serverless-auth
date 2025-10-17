@@ -4,6 +4,7 @@ const API_BASE_URLS = {
   AUTH: 'https://asia-south1.workflow.boltic.app/1d9bea84-23d6-4112-9abf-b01782a57cce',
   PARTNER: 'https://asia-south1.workflow.boltic.app/0aae10d7-0e8f-44a1-8c85-687f078cf6b9',
   ADMIN: 'https://asia-south1.workflow.boltic.app/ccc8e6d9-06f7-4c1a-a500-91422450c388',
+  REGISTER: 'https://asia-south1.workflow.boltic.app/9f9e82f6-9fa5-4bb3-a45b-15961779f677',
 };
 
 class ApiService {
@@ -81,6 +82,46 @@ class ApiService {
         status: 'extension',
         reason: reason,
       }),
+    });
+    return response.json();
+  }
+
+  async releaseIntegration(integrationId) {
+    const authStore = useAuthStore.getState();
+    const url = `${API_BASE_URLS.PARTNER}/integrations`;
+    const response = await this.makeRequest(url, {
+      method: 'POST',
+      body: JSON.stringify({
+        email: authStore.email,
+        integration_id: integrationId,
+        status: 'release',
+      }),
+    });
+    return response.json();
+  }
+
+  async resubmitIntegration(integrationId) {
+    const authStore = useAuthStore.getState();
+    const url = `${API_BASE_URLS.PARTNER}/integrations`;
+    const response = await this.makeRequest(url, {
+      method: 'POST',
+      body: JSON.stringify({
+        email: authStore.email,
+        integration_id: integrationId,
+        status: 'resubmit',
+      }),
+    });
+    return response.json();
+  }
+
+  // Auth - Register
+  async registerUser(email, password) {
+    const url = `${API_BASE_URLS.REGISTER}/register`;
+    const response = await this.makeRequest(url, {
+      method: 'POST',
+      // Do not attach auth headers for register
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
     });
     return response.json();
   }
