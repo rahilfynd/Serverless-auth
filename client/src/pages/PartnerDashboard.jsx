@@ -8,11 +8,12 @@ import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
 import IntegrationDetailsModal from '../components/IntegrationDetailsModal';
 import ExtensionModal from '../components/ExtensionModal';
+import BolticLogo from '../assets/Boltic_Logomark.svg';
 
 const PartnerDashboard = () => {
   const { logout, email } = useAuthStore();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('select');
+  const [activeTab, setActiveTab] = useState('assigned');
   const [loading, setLoading] = useState(false);
   
   // Data states
@@ -27,6 +28,7 @@ const PartnerDashboard = () => {
   const [showIntegrationModal, setShowIntegrationModal] = useState(false);
   const [showExtensionModal, setShowExtensionModal] = useState(false);
   const [extensionIntegration, setExtensionIntegration] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Check if user can select new integration
   const canSelectIntegration = assignedIntegrations.every(
@@ -216,8 +218,16 @@ const PartnerDashboard = () => {
   const renderAvailableIntegrations = () => {
     if (loading) return <Loader text="Loading available integrations..." />;
     
-    if (availableIntegrations.length === 0) {
-      return <EmptyState title="No integrations available" description="No integrations match the selected priority filter." />;
+    const query = searchQuery.trim().toLowerCase();
+    const list = query
+      ? availableIntegrations.filter((i) =>
+          (i.name || '').toLowerCase().includes(query) ||
+          (i.description || '').toLowerCase().includes(query)
+        )
+      : availableIntegrations;
+    
+    if (list.length === 0) {
+      return <EmptyState title="No integrations available" description="No integrations match the current filters or search." />;
     }
 
     return (
@@ -237,7 +247,7 @@ const PartnerDashboard = () => {
         </div>
         
         <div className="grid gap-4">
-          {availableIntegrations.map((integration) => (
+          {list.map((integration) => (
             <div key={integration.id} className="card-boltic p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
@@ -273,15 +283,24 @@ const PartnerDashboard = () => {
   const renderApprovals = () => {
     if (loading) return <Loader text="Loading approvals..." />;
     
-    if (approvals.length === 0) {
-      return <EmptyState title="No approvals" description="You haven't raised any approval requests yet." />;
+    const query = searchQuery.trim().toLowerCase();
+    const list = query
+      ? approvals.filter((a) =>
+          (a.name || '').toLowerCase().includes(query) ||
+          (a.type || '').toLowerCase().includes(query) ||
+          (getApprovalStatusText(a.status) || '').toLowerCase().includes(query)
+        )
+      : approvals;
+    
+    if (list.length === 0) {
+      return <EmptyState title="No approvals" description="No approvals match your search." />;
     }
 
     return (
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Your Approval Requests</h3>
         <div className="grid gap-4">
-          {approvals.map((approval) => (
+          {list.map((approval) => (
             <div key={approval.id} className="card-boltic p-4">
               <div className="flex justify-between items-center">
                 <div>
@@ -306,15 +325,24 @@ const PartnerDashboard = () => {
 
     if (loading) return <Loader text="Loading assigned integrations..." />;
     
-    if (activeIntegrations.length === 0) {
-      return <EmptyState title="No active integrations" description="You don't have any active integrations assigned." />;
+    const query = searchQuery.trim().toLowerCase();
+    const list = query
+      ? activeIntegrations.filter((i) =>
+          (i.name || '').toLowerCase().includes(query) ||
+          (i.description || '').toLowerCase().includes(query) ||
+          (i.status || '').toLowerCase().includes(query)
+        )
+      : activeIntegrations;
+    
+    if (list.length === 0) {
+      return <EmptyState title="No active integrations" description="No assigned integrations match your search." />;
     }
 
     return (
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Active Integrations</h3>
         <div className="grid gap-4">
-          {activeIntegrations.map((integration) => (
+          {list.map((integration) => (
             <div key={integration.id} className="card-boltic p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
@@ -373,15 +401,24 @@ const PartnerDashboard = () => {
   const renderSubmissions = () => {
     if (loading) return <Loader text="Loading submissions..." />;
     
-    if (submissions.length === 0) {
-      return <EmptyState title="No submissions" description="You haven't submitted any integrations yet." />;
+    const query = searchQuery.trim().toLowerCase();
+    const list = query
+      ? submissions.filter((i) =>
+          (i.name || '').toLowerCase().includes(query) ||
+          (i.description || '').toLowerCase().includes(query) ||
+          (i.status || '').toLowerCase().includes(query)
+        )
+      : submissions;
+    
+    if (list.length === 0) {
+      return <EmptyState title="No submissions" description="No submissions match your search." />;
     }
 
     return (
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Submission History</h3>
         <div className="grid gap-4">
-          {submissions.map((integration) => (
+          {list.map((integration) => (
             <div key={integration.id} className="card-boltic p-4">
               <div className="flex justify-between items-center">
                 <div>
@@ -424,8 +461,8 @@ const PartnerDashboard = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
             <div className="flex items-center space-x-4">
-              <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
-                <span className="text-xl font-bold text-white">B</span>
+              <div className="inline-flex items-center justify-center mb-1">
+                <img src={BolticLogo} alt="Boltic Logo" className="w-14 h-14" />
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Partner Dashboard</h1>
@@ -450,9 +487,9 @@ const PartnerDashboard = () => {
         <div className="border-b border-gray-200">
           <nav className="-mb-px flex space-x-8">
             {[
+              { id: 'assigned', name: 'Assigned Integrations' },
               { id: 'select', name: 'Select Integration' },
               { id: 'approvals', name: 'Approvals' },
-              { id: 'assigned', name: 'Assigned Integrations' },
               { id: 'submissions', name: 'Submissions' },
             ].map((tab) => (
               <button
@@ -468,6 +505,23 @@ const PartnerDashboard = () => {
               </button>
             ))}
           </nav>
+        </div>
+
+        {/* Search Bar */}
+        <div className="mt-4">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              activeTab === 'assigned' ? 'Search assigned integrations...' :
+              activeTab === 'select' ? 'Search available integrations...' :
+              activeTab === 'approvals' ? 'Search approvals...' :
+              'Search submissions...'
+            }
+            className="w-full md:w-96 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+            aria-label="Search"
+          />
         </div>
 
         {/* Tab Content */}

@@ -7,6 +7,7 @@ import Loader from '../components/Loader';
 import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
 import DateTimePicker from '../components/DateTimePicker';
+import BolticLogo from '../assets/Boltic_Logomark.svg';
 
 const AdminDashboard = () => {
   const { logout, email } = useAuthStore();
@@ -204,8 +205,8 @@ const AdminDashboard = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
             <div className="flex items-center space-x-4">
-              <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
-                <span className="text-xl font-bold text-white">B</span>
+              <div className="inline-flex items-center justify-center">
+                <img src={BolticLogo} alt="Boltic Logo" className="w-14 h-14" />
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>

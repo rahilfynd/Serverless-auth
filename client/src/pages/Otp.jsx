@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useAuthStore from '../stores/authStore';
+import BolticLogo from '../assets/Boltic_Dark.svg';
 
 const Otp = () => {
   const [otp, setOtp] = useState('');
@@ -39,8 +40,8 @@ const Otp = () => {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-orange-500 rounded-full mb-4">
-            <span className="text-2xl font-bold text-white">B</span>
+          <div className="inline-flex items-center justify-center mb-1">
+              <img src={BolticLogo} alt="Boltic Logo" className="w-28 h-28" />
           </div>
           <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900">Enter OTP</h2>
           <p className="mt-2 text-sm text-gray-600">We sent a 5-digit code to your email</p>
