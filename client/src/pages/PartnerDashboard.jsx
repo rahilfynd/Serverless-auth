@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useAuthStore from '../stores/authStore';
@@ -8,13 +8,34 @@ import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
 import IntegrationDetailsModal from '../components/IntegrationDetailsModal';
 import ExtensionModal from '../components/ExtensionModal';
-import BolticLogo from '../assets/Boltic_Logomark.svg';
+import BolticLogo from '../assets/Boltic_Dark.svg';
 
 const PartnerDashboard = () => {
   const { logout, email } = useAuthStore();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('assigned');
   const [loading, setLoading] = useState(false);
+
+  // Profile dropdown
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target)
+      ) {
+        setShowProfileMenu(false);
+      }
+    }
+    if (showProfileMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    } else {
+      document.removeEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showProfileMenu]);
   
   // Data states
   const [availableIntegrations, setAvailableIntegrations] = useState([]);
@@ -251,7 +272,17 @@ const PartnerDashboard = () => {
             <div key={integration.id} className="card-boltic p-4">
               <div className="flex justify-between items-start">
                 <div className="flex-1">
-                  <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                    {integration.priority && (
+                      <span className={
+                        `px-2 py-0.5 text-xs rounded-full font-semibold bg-gray-100 text-gray-800 ` +
+                        (integration.priority === 'high' ? 'bg-red-100 text-red-700' : integration.priority === 'medium' ? 'bg-orange-100 text-orange-700' : integration.priority === 'low' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700')
+                      }>
+                        {integration.priority.charAt(0).toUpperCase() + integration.priority.slice(1)}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
                 </div>
                 <div className="flex space-x-2 ml-4">
@@ -458,26 +489,50 @@ const PartnerDashboard = () => {
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <header className="header-boltic">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
+        <div className="mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center py-2">
             <div className="flex items-center space-x-4">
               <div className="inline-flex items-center justify-center mb-1">
-                <img src={BolticLogo} alt="Boltic Logo" className="w-14 h-14" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">Partner Dashboard</h1>
-                <p className="text-gray-600">Welcome, {email}</p>
+                <img src={BolticLogo} alt="Boltic Logo" className="w-26 h-14" />
               </div>
             </div>
-            <button
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
-              className="btn-boltic-danger"
-            >
-              Logout
-            </button>
+            {/* Profile Dropdown */}
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                onClick={() => setShowProfileMenu((p) => !p)}
+                className="flex items-center space-x-2 px-3 py-2 rounded-lg hover:bg-gray-100 border border-gray-300 focus:outline-none min-w-[44px] min-h-[44px]"
+                aria-haspopup="true"
+                aria-expanded={showProfileMenu}
+              >
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white border border-orange-400">
+                  {/* Avatar SVG (simple user icon) */}
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#384ad3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                    <circle cx="12" cy="8.5" r="4" />
+                    <path d="M3.5 20a8.38 8.38 0 0 1 17 0" />
+                  </svg>
+                </span>
+                <span className="text-left flex flex-col items-start max-w-[140px]">
+                  <span className="text-xs font-medium text-gray-900 truncate">Partner Dashboard</span>
+                  <span className="text-xs text-gray-600 truncate">{email}</span>
+                </span>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="ml-1"><path d="M6 8l4 4 4-4" stroke="#666" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
+              {/* Dropdown menu */}
+              {showProfileMenu && (
+                <div className="absolute right-0 z-10 mt-2 w-52 bg-white shadow-lg rounded-lg py-2 border border-gray-100 animate-fade-in">
+                  <button
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      logout();
+                      navigate('/login');
+                    }}
+                    className="w-full text-left px-5 py-2 text-gray-700 hover:bg-red-50 hover:text-red-600 transition rounded" 
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
