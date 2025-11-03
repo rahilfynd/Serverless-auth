@@ -50,23 +50,16 @@ const IntegrationDetailsModal = ({ integration }) => {
             <div key={index} className="border rounded-lg p-4 bg-gray-50">
               <div className="flex items-start justify-between mb-2">
                 <h6 className="font-medium text-gray-900">{trigger.operation}</h6>
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <span className={`px-2 py-1 text-xs font-medium rounded-full ${getTypeOfOperationColor(trigger.typeOfOperation)}`}>
                     {trigger.typeOfOperation}
                   </span>
-                  {trigger.typeOfAction && (
-                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getTypeOfActionColor(trigger.typeOfAction.data)}`}>
-                      {trigger.typeOfAction.data}
-                    </span>
+                  {trigger.price !== undefined && trigger.price !== null && trigger.price !== '' && (
+                    <span className="px-2 py-1 text-sm font-semibold text-gray-800">₹{Number(trigger.price).toFixed(2)}</span>
                   )}
                 </div>
               </div>
               <p className="text-sm text-gray-600 mb-2">{trigger.description}</p>
-              {trigger.typeOfAction && (
-                <p className="text-xs text-gray-500 italic">
-                  {trigger.typeOfAction.description}
-                </p>
-              )}
             </div>
           ))}
         </div>

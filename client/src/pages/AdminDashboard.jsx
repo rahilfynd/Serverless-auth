@@ -17,6 +17,9 @@ const AdminDashboard = () => {
   // const [filter, setFilter] = useState('none'); // replaced by tabs
   const [showDateTimePicker, setShowDateTimePicker] = useState(false);
   const [selectedApproval, setSelectedApproval] = useState(null);
+  // New: assignment price modal state
+  const [showPriceModal, setShowPriceModal] = useState(false);
+  const [priceInputs, setPriceInputs] = useState([]); // array of strings/numbers mapped to triggers
   const [searchQuery, setSearchQuery] = useState('');
 
   // Tabs for approval status
@@ -69,6 +72,18 @@ const AdminDashboard = () => {
     if (approval.type === 'extension') {
       setSelectedApproval(approval);
       setShowDateTimePicker(true);
+      return;
+    }
+
+    // If assignment, open a modal to collect price per trigger/action
+    if (approval.type === 'assignment') {
+      setSelectedApproval(approval);
+      // initialize price inputs (preserve existing price if present)
+      const initial = (approval.triggers || []).map((t) =>
+        t.price !== undefined && t.price !== null ? String(t.price) : ''
+      );
+      setPriceInputs(initial);
+      setShowPriceModal(true);
       return;
     }
 
@@ -129,6 +144,76 @@ const AdminDashboard = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Handle approve for assignment after collecting prices
+  const handleAssignmentApprove = async () => {
+    if (!selectedApproval) return;
+    const triggers = selectedApproval.triggers || [];
+
+    // Validate all price inputs present and numeric >= 0
+    for (let i = 0; i < triggers.length; i++) {
+      const v = (priceInputs[i] || '').toString().trim();
+      if (v === '') {
+        toast.error('Please enter price for all triggers/actions');
+        return;
+      }
+      if (isNaN(Number(v))) {
+        toast.error('Please enter valid numeric price values');
+        return;
+      }
+    }
+
+    // Build triggers with price
+    const triggersWithPrice = triggers.map((t, i) => ({
+      ...t,
+      price: Number(priceInputs[i]),
+    }));
+
+    setLoading(true);
+    try {
+      const result = await apiService.approveRequest(selectedApproval.approval_id, false, null, triggersWithPrice);
+      if (result.success) {
+        toast.success(result.message);
+        loadApprovals();
+        setShowPriceModal(false);
+        setSelectedApproval(null);
+        setPriceInputs([]);
+      } else {
+        toast.error(result.message || 'Failed to approve assignment');
+      }
+    } catch (error) {
+      toast.error('Failed to approve assignment');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // update price input — allow only digits and one dot, trim to 2 decimals
+  const updatePriceInput = (index, value) => {
+    if (value === '') {
+      setPriceInputs(prev => {
+        const copy = [...prev];
+        copy[index] = '';
+        return copy;
+      });
+      return;
+    }
+    // remove non-digit/non-dot chars
+    let cleaned = value.replace(/[^0-9.]/g, '');
+    // allow only one dot
+    const parts = cleaned.split('.');
+    if (parts.length > 2) cleaned = parts.shift() + '.' + parts.join('');
+    // limit to 2 decimal places
+    if (cleaned.includes('.')) {
+      const [intPart, decPart] = cleaned.split('.');
+      cleaned = intPart + '.' + decPart.slice(0, 2);
+    }
+    setPriceInputs(prev => {
+      const copy = [...prev];
+      copy[index] = cleaned;
+      return copy;
+    });
   };
 
   const handleReassignReject = async () => {
@@ -239,7 +324,8 @@ const AdminDashboard = () => {
                         <p className="text-gray-700">{approval.reason}</p>
                       </div>
                     )}
-                  </div>
+                    {/* Triggers/actions are shown only inside the Approve (price) modal */}
+                 </div>
                 </div>
                 
                 {approval.status === 'no_status' && (
@@ -378,6 +464,70 @@ const AdminDashboard = () => {
         />
       </Modal>
 
+      {/* Assignment - Price Modal */}
+      <Modal
+        isOpen={showPriceModal}
+        onClose={() => {
+          setShowPriceModal(false);
+          setSelectedApproval(null);
+          setPriceInputs([]);
+        }}
+        title="Set prices for Triggers & Actions"
+        size="medium"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-700">Enter price for each trigger/action (all fields required).</p>
+          <div className="space-y-3 max-h-72 overflow-auto pr-2">
+            {(selectedApproval?.triggers || []).map((t, idx) => (
+              <div key={idx} className="p-3 bg-gray-50 rounded-md">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-gray-900">{t.operation}</span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">{t.typeOfOperation}</span>
+                    </div>
+                    {t.typeOfAction && (
+                      <p className="text-xs text-gray-600 mt-1">{t.description}</p>
+                    )}
+                    {/* Action Type intentionally hidden per UI requirement */}
+                  </div>
+                  <div className="ml-4 w-36">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={priceInputs[idx] ?? ''}
+                      onChange={(e) => updatePriceInput(idx, e.target.value)}
+                      placeholder="Price (e.g. 99.99)"
+                      className="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={() => {
+                setShowPriceModal(false);
+                setSelectedApproval(null);
+                setPriceInputs([]);
+              }}
+              className="btn-boltic-secondary px-4 py-1"
+              type="button"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleAssignmentApprove}
+              className="btn-boltic-primary px-4 py-1"
+              disabled={loading}
+            >
+              Approve with Prices
+            </button>
+          </div>
+        </div>
+      </Modal>
++
       {/* Reassign Modal */}
       <Modal
         isOpen={showReassignModal}

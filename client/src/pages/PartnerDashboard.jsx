@@ -36,13 +36,13 @@ const PartnerDashboard = () => {
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showProfileMenu]);
-  
+
   // Data states
   const [availableIntegrations, setAvailableIntegrations] = useState([]);
   const [approvals, setApprovals] = useState([]);
   const [assignedIntegrations, setAssignedIntegrations] = useState([]);
   const [submissions, setSubmissions] = useState([]);
-  
+
   // UI states
   const [selectedPriority, setSelectedPriority] = useState('none');
   const [selectedIntegration, setSelectedIntegration] = useState(null);
@@ -100,7 +100,7 @@ const PartnerDashboard = () => {
       const data = await apiService.getAssignedIntegrations();
       const integrations = data.integrations || [];
       setAssignedIntegrations(integrations);
-      
+
       // Separate submissions
       const submissionIntegrations = integrations.filter(
         integration => integration.status === 'submission_approved' || integration.status === 'submission_disapproved'
@@ -238,15 +238,15 @@ const PartnerDashboard = () => {
 
   const renderAvailableIntegrations = () => {
     if (loading) return <Loader text="Loading available integrations..." />;
-    
+
     const query = searchQuery.trim().toLowerCase();
     const list = query
       ? availableIntegrations.filter((i) =>
-          (i.name || '').toLowerCase().includes(query) ||
-          (i.description || '').toLowerCase().includes(query)
-        )
+        (i.name || '').toLowerCase().includes(query) ||
+        (i.description || '').toLowerCase().includes(query)
+      )
       : availableIntegrations;
-    
+
     if (list.length === 0) {
       return <EmptyState title="No integrations available" description="No integrations match the current filters or search." />;
     }
@@ -266,46 +266,58 @@ const PartnerDashboard = () => {
             <option value="low">Low Priority</option>
           </select>
         </div>
-        
+
         <div className="grid gap-4">
-          {list.map((integration) => (
-            <div key={integration.id} className="card-boltic p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
-                    {integration.priority && (
-                      <span className={
-                        `px-2 py-0.5 text-xs rounded-full font-semibold bg-gray-100 text-gray-800 ` +
-                        (integration.priority === 'high' ? 'bg-red-100 text-red-700' : integration.priority === 'medium' ? 'bg-orange-100 text-orange-700' : integration.priority === 'low' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700')
-                      }>
-                        {integration.priority.charAt(0).toUpperCase() + integration.priority.slice(1)}
-                      </span>
+          {list.map((integration) => {
+            const triggers = integration.triggers || [];
+            const hasPrices = triggers.some((t) => t.price !== undefined && t.price !== null && t.price !== '');
+            const totalPrice = triggers.reduce((sum, t) => {
+              const p = t.price !== undefined && t.price !== null && t.price !== '' ? Number(t.price) : 0;
+              return sum + (isNaN(p) ? 0 : p);
+            }, 0);
+
+            return (
+              <div key={integration.id} className="card-boltic p-4">
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                      {integration.priority && (
+                        <span className={
+                          `px-2 py-0.5 text-xs rounded-full font-semibold bg-gray-100 text-gray-800 ` +
+                          (integration.priority === 'high' ? 'bg-red-100 text-red-700' : integration.priority === 'medium' ? 'bg-orange-100 text-orange-700' : integration.priority === 'low' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700')
+                        }>
+                          {integration.priority.charAt(0).toUpperCase() + integration.priority.slice(1)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
+                    {hasPrices && (
+                      <div className="mt-2 flex justify-end text-sm font-semibold text-gray-900">Total: ₹{totalPrice.toFixed(2)}</div>
                     )}
                   </div>
-                  <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
-                </div>
-                <div className="flex space-x-2 ml-4">
-                  <button
-                    onClick={() => {
-                      setSelectedIntegration(integration);
-                      setShowIntegrationModal(true);
-                    }}
-                    className="btn-boltic-secondary text-sm px-3 py-1"
-                  >
-                    View
-                  </button>
-                  <button
-                    onClick={() => handleSelectIntegration(integration.id)}
-                    disabled={!canSelectIntegration}
-                    className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Select
-                  </button>
+                  <div className="flex space-x-2 ml-4">
+                    <button
+                      onClick={() => {
+                        setSelectedIntegration(integration);
+                        setShowIntegrationModal(true);
+                      }}
+                      className="btn-boltic-secondary text-sm px-3 py-1"
+                    >
+                      View
+                    </button>
+                    <button
+                      onClick={() => handleSelectIntegration(integration.id)}
+                      disabled={!canSelectIntegration}
+                      className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Select
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -313,16 +325,16 @@ const PartnerDashboard = () => {
 
   const renderApprovals = () => {
     if (loading) return <Loader text="Loading approvals..." />;
-    
+
     const query = searchQuery.trim().toLowerCase();
     const list = query
       ? approvals.filter((a) =>
-          (a.name || '').toLowerCase().includes(query) ||
-          (a.type || '').toLowerCase().includes(query) ||
-          (getApprovalStatusText(a.status) || '').toLowerCase().includes(query)
-        )
+        (a.name || '').toLowerCase().includes(query) ||
+        (a.type || '').toLowerCase().includes(query) ||
+        (getApprovalStatusText(a.status) || '').toLowerCase().includes(query)
+      )
       : approvals;
-    
+
     if (list.length === 0) {
       return <EmptyState title="No approvals" description="No approvals match your search." />;
     }
@@ -331,19 +343,33 @@ const PartnerDashboard = () => {
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Your Approval Requests</h3>
         <div className="grid gap-4">
-          {list.map((approval) => (
-            <div key={approval.id} className="card-boltic p-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h4 className="font-medium text-gray-900">{approval.name}</h4>
-                  <p className="text-sm text-gray-600">Type: {approval.type}</p>
+          {list.map((approval) => {
+            const triggers = approval.triggers || [];
+            const hasPrices = triggers.some((t) => t.price !== undefined && t.price !== null && t.price !== '');
+            const totalPrice = triggers.reduce((sum, t) => {
+              const p = t.price !== undefined && t.price !== null && t.price !== '' ? Number(t.price) : 0;
+              return sum + (isNaN(p) ? 0 : p);
+            }, 0);
+
+            return (
+              <div key={approval.id} className="card-boltic p-4">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h4 className="font-medium text-gray-900">{approval.name}</h4>
+                    <p className="text-sm text-gray-600">Type: {approval.type}</p>
+                    {hasPrices && (
+                      <div className="mt-2">
+                        <div className="mt-2 flex justify-end text-sm font-semibold text-gray-900">Total: ₹{totalPrice.toFixed(2)}</div>
+                      </div>
+                    )}
+                  </div>
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${getApprovalStatusColor(approval.status)}`}>
+                    {getApprovalStatusText(approval.status)}
+                  </span>
                 </div>
-                <span className={`px-2 py-1 text-xs font-medium rounded-full ${getApprovalStatusColor(approval.status)}`}>
-                  {getApprovalStatusText(approval.status)}
-                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -355,16 +381,16 @@ const PartnerDashboard = () => {
     );
 
     if (loading) return <Loader text="Loading assigned integrations..." />;
-    
+
     const query = searchQuery.trim().toLowerCase();
     const list = query
       ? activeIntegrations.filter((i) =>
-          (i.name || '').toLowerCase().includes(query) ||
-          (i.description || '').toLowerCase().includes(query) ||
-          (i.status || '').toLowerCase().includes(query)
-        )
+        (i.name || '').toLowerCase().includes(query) ||
+        (i.description || '').toLowerCase().includes(query) ||
+        (i.status || '').toLowerCase().includes(query)
+      )
       : activeIntegrations;
-    
+
     if (list.length === 0) {
       return <EmptyState title="No active integrations" description="No assigned integrations match your search." />;
     }
@@ -373,57 +399,72 @@ const PartnerDashboard = () => {
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Active Integrations</h3>
         <div className="grid gap-4">
-          {list.map((integration) => (
-            <div key={integration.id} className="card-boltic p-4">
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
-                  <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
-                    {integration.status}
-                  </span>
-                </div>
-                <div className="flex space-x-2 ml-4">
-                  <button
-                    onClick={() => {
-                      setSelectedIntegration(integration);
-                      setShowIntegrationModal(true);
-                    }}
-                    className="btn-boltic-secondary text-sm px-3 py-1"
-                  >
-                    View
-                  </button>
-                  <button
-                    onClick={() => handleSubmitIntegration(integration.id)}
-                    disabled={!(integration.status === 'development' || integration.status === 'extension')}
-                    className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Submit
-                  </button>
-                  {(integration.status === 'development' || integration.status === 'submission_disapproved') && (
-                    <button
-                      onClick={() => handleReleaseIntegration(integration.id)}
-                      className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
-                    >
-                      Release
-                    </button>
-                  )}
-                  {integration.status !== 'extension' && (
+          {list.map((integration) => {
+            const triggers = integration.triggers || [];
+            const hasPrices = triggers.some((t) => t.price !== undefined && t.price !== null && t.price !== '');
+            const totalPrice = triggers.reduce((sum, t) => {
+              const p = t.price !== undefined && t.price !== null && t.price !== '' ? Number(t.price) : 0;
+              return sum + (isNaN(p) ? 0 : p);
+            }, 0);
+
+            return (
+              <div key={integration.id} className="card-boltic p-4">
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <h4 className="text-lg font-medium text-gray-900">{integration.name}</h4>
+                    <p className="text-sm text-gray-600 mt-1">{integration.description}</p>
+                    {hasPrices && (
+                      <div className="mt-3">
+                        <div className="mt-2 flex justify-end text-sm font-semibold text-gray-900">Total: ₹{totalPrice.toFixed(2)}</div>
+
+                      </div>
+                    )}
+                    <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
+                      {integration.status}
+                    </span>
+                  </div>
+                  <div className="flex space-x-2 ml-4">
                     <button
                       onClick={() => {
-                        setExtensionIntegration(integration);
-                        setShowExtensionModal(true);
+                        setSelectedIntegration(integration);
+                        setShowIntegrationModal(true);
                       }}
-                      disabled={integration.status === 'submitted'}
-                      className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="btn-boltic-secondary text-sm px-3 py-1"
                     >
-                      Extend
+                      View
                     </button>
-                  )}
+                    <button
+                      onClick={() => handleSubmitIntegration(integration.id)}
+                      disabled={!(integration.status === 'development' || integration.status === 'extension')}
+                      className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Submit
+                    </button>
+                    {(integration.status === 'development' || integration.status === 'submission_disapproved') && (
+                      <button
+                        onClick={() => handleReleaseIntegration(integration.id)}
+                        className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
+                      >
+                        Release
+                      </button>
+                    )}
+                    {integration.status !== 'extension' && (
+                      <button
+                        onClick={() => {
+                          setExtensionIntegration(integration);
+                          setShowExtensionModal(true);
+                        }}
+                        disabled={integration.status === 'submitted'}
+                        className="btn-boltic-primary text-sm px-3 py-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Extend
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -431,16 +472,16 @@ const PartnerDashboard = () => {
 
   const renderSubmissions = () => {
     if (loading) return <Loader text="Loading submissions..." />;
-    
+
     const query = searchQuery.trim().toLowerCase();
     const list = query
       ? submissions.filter((i) =>
-          (i.name || '').toLowerCase().includes(query) ||
-          (i.description || '').toLowerCase().includes(query) ||
-          (i.status || '').toLowerCase().includes(query)
-        )
+        (i.name || '').toLowerCase().includes(query) ||
+        (i.description || '').toLowerCase().includes(query) ||
+        (i.status || '').toLowerCase().includes(query)
+      )
       : submissions;
-    
+
     if (list.length === 0) {
       return <EmptyState title="No submissions" description="No submissions match your search." />;
     }
@@ -449,37 +490,51 @@ const PartnerDashboard = () => {
       <div className="space-y-4">
         <h3 className="text-lg font-medium text-gray-900">Submission History</h3>
         <div className="grid gap-4">
-          {list.map((integration) => (
-            <div key={integration.id} className="card-boltic p-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h4 className="font-medium text-gray-900">{integration.name}</h4>
-                  <p className="text-sm text-gray-600">{integration.description}</p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
-                    {integration.status === 'submission_approved' ? 'Approved' : 'Disapproved'}
-                  </span>
-                  {integration.status === 'submission_disapproved' && (
-                    <>
-                      <button
-                        onClick={() => handleReleaseIntegration(integration.id)}
-                        className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
-                      >
-                        Release
-                      </button>
-                      <button
-                        onClick={() => handleResubmitIntegration(integration.id)}
-                        className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                      >
-                        Resubmit
-                      </button>
-                    </>
-                  )}
+          {list.map((integration) => {
+            const triggers = integration.triggers || [];
+            const hasPrices = triggers.some((t) => t.price !== undefined && t.price !== null && t.price !== '');
+            const totalPrice = triggers.reduce((sum, t) => {
+              const p = t.price !== undefined && t.price !== null && t.price !== '' ? Number(t.price) : 0;
+              return sum + (isNaN(p) ? 0 : p);
+            }, 0);
+
+            return (
+              <div key={integration.id} className="card-boltic p-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h4 className="font-medium text-gray-900">{integration.name}</h4>
+                    <p className="text-sm text-gray-600">{integration.description}</p>
+                    {hasPrices && (
+                      <div className="mt-2">
+                        <div className="mt-2 flex justify-end text-sm font-semibold text-gray-900">Total: ₹{totalPrice.toFixed(2)}</div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(integration.status)}`}>
+                      {integration.status === 'submission_approved' ? 'Approved' : 'Disapproved'}
+                    </span>
+                    {integration.status === 'submission_disapproved' && (
+                      <>
+                        <button
+                          onClick={() => handleReleaseIntegration(integration.id)}
+                          className="px-3 py-1 text-sm bg-gray-700 text-white rounded hover:bg-gray-800"
+                        >
+                          Release
+                        </button>
+                        <button
+                          onClick={() => handleResubmitIntegration(integration.id)}
+                          className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                        >
+                          Resubmit
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -515,7 +570,7 @@ const PartnerDashboard = () => {
                   <span className="text-xs font-medium text-gray-900 truncate">Partner Dashboard</span>
                   <span className="text-xs text-gray-600 truncate">{email}</span>
                 </span>
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="ml-1"><path d="M6 8l4 4 4-4" stroke="#666" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" className="ml-1"><path d="M6 8l4 4 4-4" stroke="#666" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
               {/* Dropdown menu */}
               {showProfileMenu && (
@@ -526,7 +581,7 @@ const PartnerDashboard = () => {
                       logout();
                       navigate('/login');
                     }}
-                    className="w-full text-left px-5 py-2 text-gray-700 hover:bg-red-50 hover:text-red-600 transition rounded" 
+                    className="w-full text-left px-5 py-2 text-gray-700 hover:bg-red-50 hover:text-red-600 transition rounded"
                   >
                     Logout
                   </button>
@@ -550,11 +605,10 @@ const PartnerDashboard = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
+                className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === tab.id
                     ? 'border-orange-500 text-orange-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
+                  }`}
               >
                 {tab.name}
               </button>
@@ -570,9 +624,9 @@ const PartnerDashboard = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               activeTab === 'assigned' ? 'Search assigned integrations...' :
-              activeTab === 'select' ? 'Search available integrations...' :
-              activeTab === 'approvals' ? 'Search approvals...' :
-              'Search submissions...'
+                activeTab === 'select' ? 'Search available integrations...' :
+                  activeTab === 'approvals' ? 'Search approvals...' :
+                    'Search submissions...'
             }
             className="w-full md:w-96 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
             aria-label="Search"

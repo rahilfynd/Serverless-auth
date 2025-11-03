@@ -133,7 +133,7 @@ class ApiService {
     return response.json();
   }
 
-  async approveRequest(approvalId, isExtension = false, endTime = null) {
+  async approveRequest(approvalId, isExtension = false, endTime = null, triggers = null) {
     const url = `${API_BASE_URLS.ADMIN}/admin`;
     const body = {
       approval: 'true',
@@ -144,6 +144,11 @@ class ApiService {
       body.extension = {
         end_time: endTime,
       };
+    }
+
+    // if triggers provided (e.g. for assignment approvals), include them in request body
+    if (triggers) {
+      body.triggers = triggers;
     }
 
     const response = await this.makeRequest(url, {
