@@ -14,10 +14,13 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [approvals, setApprovals] = useState([]);
-  const [filter, setFilter] = useState('none');
+  // const [filter, setFilter] = useState('none'); // replaced by tabs
   const [showDateTimePicker, setShowDateTimePicker] = useState(false);
   const [selectedApproval, setSelectedApproval] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Tabs for approval status
+  const [activeTab, setActiveTab] = useState('pending'); // approved | rejected | pending
 
   // Profile dropdown state
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -29,7 +32,7 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     loadApprovals();
-  }, [filter]);
+  }, [activeTab]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -51,7 +54,9 @@ const AdminDashboard = () => {
   const loadApprovals = async () => {
     setLoading(true);
     try {
-      const data = await apiService.getAdminApprovals(filter === 'none' ? 'none' : filter);
+      // map activeTab to api query value
+      const tabToQuery = activeTab === 'approved' ? 'true' : activeTab === 'rejected' ? 'false' : 'no_status';
+      const data = await apiService.getAdminApprovals(tabToQuery);
       setApprovals(data.approvals || []);
     } catch (error) {
       toast.error('Failed to load approvals');
@@ -175,7 +180,15 @@ const AdminDashboard = () => {
   };
 
   const renderApprovals = () => {
-    if (loading) return <Loader text="Loading approvals..." />;
+    if (loading) {
+      const loadingText =
+        activeTab === 'approved'
+          ? 'Loading approved requests...'
+          : activeTab === 'rejected'
+          ? 'Loading rejected requests...'
+          : 'Loading pending requests...';
+      return <Loader text={loadingText} />;
+    }
 
     const query = searchQuery.trim().toLowerCase();
     const list = query
@@ -191,7 +204,7 @@ const AdminDashboard = () => {
       return (
         <EmptyState
           title="No approvals found"
-          description="No approvals match the selected filter or search."
+          description="No approvals match the selected tab or search."
         />
       );
     }
@@ -200,16 +213,6 @@ const AdminDashboard = () => {
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h3 className="text-lg font-medium text-gray-900">Approval Requests</h3>
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="none">All</option>
-            <option value="true">Approved</option>
-            <option value="false">Rejected</option>
-            <option value="no_status">Pending</option>
-          </select>
         </div>
         
         <div className="grid gap-4">
@@ -319,7 +322,31 @@ const AdminDashboard = () => {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="mb-4">
+        {/* Tabs for status */}
+        <div className="border-b border-gray-200">
+          <nav className="-mb-px flex space-x-8">
+            {[
+              { id: 'pending', name: 'Pending' },
+              { id: 'approved', name: 'Approved' },
+              { id: 'rejected', name: 'Rejected' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                  activeTab === tab.id
+                    ? 'border-orange-500 text-orange-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                {tab.name}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* Search */}
+        <div className="mb-4 mt-4">
           <input
             type="text"
             value={searchQuery}

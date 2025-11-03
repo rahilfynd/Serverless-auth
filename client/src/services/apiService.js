@@ -153,7 +153,7 @@ class ApiService {
     return response.json();
   }
 
-  async rejectRequest(approvalId, isExtension = false) {
+  async rejectRequest(approvalId, isExtension = false, reassign = null) {
     const url = `${API_BASE_URLS.ADMIN}/admin`;
     const body = {
       approval: 'false',
@@ -161,7 +161,8 @@ class ApiService {
     };
 
     if (isExtension) {
-      body.reassign = 'true';
+      // Map boolean to the string values expected by backend
+      body.reassign = reassign ? 'true' : 'false';
     }
 
     const response = await this.makeRequest(url, {
